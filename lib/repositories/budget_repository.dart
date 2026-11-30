@@ -12,8 +12,7 @@ class BudgetRepository {
       : _dbHelper = dbHelper ?? DBHelper.instance;
 
   // Mengambil daftar kategori.
-  // Parameter type dapat diisi 'income' atau 'expense'.
-  // Jika null, semua kategori akan diambil.
+  // Jika type null, semua kategori akan diambil.
   Future<List<Category>> getCategories({String? type}) async {
     final Database db = await _dbHelper.database;
 
@@ -27,8 +26,7 @@ class BudgetRepository {
     return result.map(Category.fromMap).toList();
   }
 
-  // Mengambil semua anggaran pada bulan tertentu.
-  // Format bulan: yyyy-MM, contoh: 2026-12.
+  // Mengambil anggaran berdasarkan bulan (yyyy-MM).
   Future<List<Budget>> getBudgetsByMonth(String month) async {
     final Database db = await _dbHelper.database;
 
@@ -42,12 +40,12 @@ class BudgetRepository {
     return result.map(Budget.fromMap).toList();
   }
 
-  // Menambahkan anggaran baru atau memperbarui anggaran yang sudah ada.
+  // Menambahkan atau memperbarui anggaran.
   // Satu kategori hanya boleh memiliki satu anggaran per bulan.
-  Future<int> upsertBudget(Budget budget) async {
+  Future<void> upsertBudget(Budget budget) async {
     final Database db = await _dbHelper.database;
 
-    return db.transaction((txn) async {
+    await db.transaction<void>((txn) async {
       final List<Map<String, dynamic>> existing = await txn.query(
         'budgets',
         columns: ['id'],
@@ -62,20 +60,20 @@ class BudgetRepository {
       if (existing.isNotEmpty) {
         final int existingId = existing.first['id'] as int;
 
-        return txn.update(
+        await txn.update(
           'budgets',
           data,
           where: 'id = ?',
           whereArgs: [existingId],
           conflictAlgorithm: ConflictAlgorithm.abort,
         );
+      } else {
+        await txn.insert(
+          'budgets',
+          data,
+          conflictAlgorithm: ConflictAlgorithm.abort,
+        );
       }
-
-      return txn.insert(
-        'budgets',
-        data,
-        conflictAlgorithm: ConflictAlgorithm.abort,
-      );
     });
   }
 

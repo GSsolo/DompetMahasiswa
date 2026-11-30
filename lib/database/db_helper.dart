@@ -5,17 +5,24 @@ import 'package:sqflite/sqflite.dart';
 import '../models/category.dart';
 
 class DBHelper {
-  // Private constructor agar database hanya dikelola
-  // melalui satu instance (Singleton).
-  DBHelper._();
+  // Constructor khusus untuk aplikasi.
+  DBHelper._() : _testPath = null;
 
+  // Constructor khusus integration test.
+  DBHelper.forTesting({required String path}) : _testPath = path;
+
+  // Instance utama aplikasi.
   static final DBHelper instance = DBHelper._();
 
-  static Database? _database;
+  // Path khusus test. Jika null, gunakan database aplikasi.
+  final String? _testPath;
+
+  // Koneksi database milik masing-masing instance.
+  Database? _database;
 
   // Mengambil database yang sudah ada atau membuatnya.
   Future<Database> get database async {
-    if (_database != null) {
+    if (_database != null && _database!.isOpen) {
       return _database!;
     }
 
@@ -25,10 +32,16 @@ class DBHelper {
 
   // Membuka atau membuat database SQLite.
   Future<Database> _initDatabase() async {
-    final databasePath = await getDatabasesPath();
-    final path = join(databasePath, 'dompet_mahasiswa.db');
+    final String path;
 
-    return await openDatabase(
+    if (_testPath != null) {
+      path = _testPath;
+    } else {
+      final databasePath = await getDatabasesPath();
+      path = join(databasePath, 'dompet_mahasiswa.db');
+    }
+
+    return openDatabase(
       path,
       version: 1,
 
@@ -111,9 +124,10 @@ class DBHelper {
 
   // Menutup koneksi database.
   Future<void> closeDatabase() async {
-    if (_database != null) {
+    if (_database != null && _database!.isOpen) {
       await _database!.close();
-      _database = null;
     }
+
+    _database = null;
   }
 }

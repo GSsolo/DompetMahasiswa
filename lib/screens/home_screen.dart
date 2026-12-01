@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -6,13 +7,16 @@ import '../models/category.dart';
 import '../models/transaction_model.dart';
 import '../repositories/transaction_repository.dart';
 import '../utils/app_constants.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  final VoidCallback onToggleTheme;
+  final bool isDarkMode;
+  final ValueChanged<bool> onThemeChanged;
 
   const HomeScreen({
     super.key,
-    required this.onToggleTheme,
+    required this.isDarkMode,
+    required this.onThemeChanged,
   });
 
   @override
@@ -99,12 +103,55 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
-            onPressed: widget.onToggleTheme,
+            onPressed: () {
+              widget.onThemeChanged(!widget.isDarkMode);
+            },
             icon: const Icon(Icons.brightness_6_outlined),
             tooltip: 'Ganti tema',
           ),
         ],
       ),
+
+      // Navigasi utama aplikasi.
+      drawer: Drawer(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            UserAccountsDrawerHeader(
+              accountName: Text(AppPrefs.userName),
+              accountEmail: const Text('DompetMahasiswa'),
+              currentAccountPicture: const CircleAvatar(
+                child: Icon(Icons.person, size: 32),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.home_outlined),
+              title: const Text('Dashboard'),
+              onTap: () {
+                Navigator.pop(context);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Pengaturan'),
+              onTap: () {
+                Navigator.pop(context);
+
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => SettingsScreen(
+                      isDarkMode: widget.isDarkMode,
+                      onThemeChanged: widget.onThemeChanged,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+
       body: FutureBuilder<List<TransactionModel>>(
         future: _transactionsFuture,
         builder: (context, snapshot) {
@@ -262,9 +309,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
                         leading: CircleAvatar(
-                          child: Icon(_categoryIcon(transaction.categoryId)),
+                          child: Icon(
+                            _categoryIcon(transaction.categoryId),
+                          ),
                         ),
-                        title: Text(_categoryName(transaction.categoryId)),
+                        title: Text(
+                          _categoryName(transaction.categoryId),
+                        ),
                         subtitle: Text(
                           transaction.note.isEmpty
                               ? transaction.date

@@ -39,15 +39,13 @@ class _DompetMahasiswaAppState extends State<DompetMahasiswaApp> {
     });
   }
 
-  Future<void> _toggleTheme() async {
-    final newValue = !_isDarkMode;
-    await AppPrefs.setDarkMode(newValue);
-
+  Future<void> _setDarkMode(bool value) async {
+    await AppPrefs.setDarkMode(value);
     if (!mounted) return;
-    setState(() {
-      _isDarkMode = newValue;
-    });
-  }
+      setState(() {
+        _isDarkMode = value;
+      });
+}
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +56,10 @@ class _DompetMahasiswaAppState extends State<DompetMahasiswaApp> {
       darkTheme: AppTheme.darkTheme,
       themeMode: _isDarkMode ? ThemeMode.dark : ThemeMode.light,
       home: _isOnboarded
-          ? HomeScreen(onToggleTheme: _toggleTheme)
+          ? HomeScreen(
+            isDarkMode: _isDarkMode,
+            onThemeChanged: _setDarkMode,
+            )
           : OnboardingScreen(onCompleted: _completeOnboarding),
     );
   }

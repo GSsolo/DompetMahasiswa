@@ -1,4 +1,4 @@
-
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -10,7 +10,7 @@ import '../utils/app_constants.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  final bool isDarkMode;
+  final ValueListenable<bool> isDarkMode;
   final ValueChanged<bool> onThemeChanged;
 
   const HomeScreen({
@@ -104,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             onPressed: () {
-              widget.onThemeChanged(!widget.isDarkMode);
+              widget.onThemeChanged(!widget.isDarkMode.value);
             },
             icon: const Icon(Icons.brightness_6_outlined),
             tooltip: 'Ganti tema',
@@ -302,20 +302,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 else
                   ...recentTransactions.map((transaction) {
-                    final isIncome =
-                        transaction.type == AppConstants.income;
+                    final isIncome = transaction.type == AppConstants.income;
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
                         leading: CircleAvatar(
-                          child: Icon(
-                            _categoryIcon(transaction.categoryId),
-                          ),
+                          child: Icon(_categoryIcon(transaction.categoryId)),
                         ),
-                        title: Text(
-                          _categoryName(transaction.categoryId),
-                        ),
+                        title: Text(_categoryName(transaction.categoryId)),
                         subtitle: Text(
                           transaction.note.isEmpty
                               ? transaction.date
@@ -370,9 +365,8 @@ class _SummaryCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               amount,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ],
         ),

@@ -1,10 +1,10 @@
-
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../database/app_prefs.dart';
 
 class SettingsScreen extends StatelessWidget {
-  final bool isDarkMode;
+  final ValueListenable<bool> isDarkMode;
   final ValueChanged<bool> onThemeChanged;
 
   const SettingsScreen({
@@ -34,19 +34,14 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-
           Card(
             child: ListTile(
-              leading: const CircleAvatar(
-                child: Icon(Icons.person_outline),
-              ),
+              leading: const CircleAvatar(child: Icon(Icons.person_outline)),
               title: Text(AppPrefs.userName),
               subtitle: const Text('Pengguna DompetMahasiswa'),
             ),
           ),
-
           const SizedBox(height: 24),
-
           Text(
             'Preferensi',
             style: theme.textTheme.titleMedium?.copyWith(
@@ -54,18 +49,22 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-
           Card(
             child: Column(
               children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.dark_mode_outlined),
-                  title: const Text('Mode Gelap'),
-                  subtitle: Text(
-                    isDarkMode ? 'Tema gelap aktif' : 'Tema terang aktif',
-                  ),
-                  value: isDarkMode,
-                  onChanged: onThemeChanged,
+                ValueListenableBuilder<bool>(
+                  valueListenable: isDarkMode,
+                  builder: (context, darkMode, _) {
+                    return SwitchListTile(
+                      secondary: const Icon(Icons.dark_mode_outlined),
+                      title: const Text('Mode Gelap'),
+                      subtitle: Text(
+                        darkMode ? 'Tema gelap aktif' : 'Tema terang aktif',
+                      ),
+                      value: darkMode,
+                      onChanged: onThemeChanged,
+                    );
+                  },
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -77,9 +76,7 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
-
           const SizedBox(height: 24),
-
           Text(
             'Tentang',
             style: theme.textTheme.titleMedium?.copyWith(
@@ -87,7 +84,6 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-
           Card(
             child: ListTile(
               leading: const Icon(Icons.info_outline),

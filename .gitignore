@@ -61,3 +61,6 @@ firebase-debug.log
 # Android local configuration and build cache
 /android/local.properties
 /android/.gradle/
+
+# Android build artifacts
+/android/build/

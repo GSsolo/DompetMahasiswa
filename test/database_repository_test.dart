@@ -1,4 +1,3 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -22,13 +21,9 @@ void main() {
   setUp(() async {
     dbHelper = DBHelper.forTesting(path: inMemoryDatabasePath);
 
-    transactionRepository = TransactionRepository(
-      dbHelper: dbHelper,
-    );
+    transactionRepository = TransactionRepository(dbHelper: dbHelper);
 
-    budgetRepository = BudgetRepository(
-      dbHelper: dbHelper,
-    );
+    budgetRepository = BudgetRepository(dbHelper: dbHelper);
 
     // Memastikan database dibuat dan kategori bawaan dimasukkan.
     await dbHelper.database;
@@ -60,22 +55,98 @@ void main() {
   }
 
   group('Database dan kategori', () {
-    test('Database menyediakan 12 kategori bawaan', () async {
-      final categories = await budgetRepository.getCategories();
+    test(
+      'Database menyediakan 12 kategori bawaan sesuai kontrak v1.1',
+      () async {
+        final categories = await budgetRepository.getCategories();
 
-      expect(categories.length, 12);
+        expect(categories.length, 12);
 
-      final expenses = await budgetRepository.getCategories(
-        type: 'expense',
-      );
+        // Urutkan berdasarkan ID agar pemeriksaan tidak bergantung
+        // pada urutan hasil query database.
+        final orderedCategories = [...categories]
+          ..sort((a, b) => (a.id ?? 0).compareTo(b.id ?? 0));
 
-      final incomes = await budgetRepository.getCategories(
-        type: 'income',
-      );
+        expect(orderedCategories.map((category) => category.id).toList(), [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+        ]);
 
-      expect(expenses.length, 8);
-      expect(incomes.length, 4);
-    });
+        expect(orderedCategories.map((category) => category.name).toList(), [
+          'Makan',
+          'Transportasi',
+          'Kuliah',
+          'Hiburan',
+          'Belanja',
+          'Kesehatan',
+          'Tagihan',
+          'Lainnya',
+          'Uang Saku',
+          'Kerja Paruh Waktu',
+          'Beasiswa',
+          'Lainnya',
+        ]);
+
+        expect(orderedCategories.map((category) => category.type).toList(), [
+          'expense',
+          'expense',
+          'expense',
+          'expense',
+          'expense',
+          'expense',
+          'expense',
+          'expense',
+          'income',
+          'income',
+          'income',
+          'income',
+        ]);
+
+        final expenses = await budgetRepository.getCategories(type: 'expense');
+
+        final incomes = await budgetRepository.getCategories(type: 'income');
+
+        expect(expenses.length, 8);
+        expect(incomes.length, 4);
+      },
+    );
+
+    test(
+      'Menolak penghapusan kategori yang masih digunakan transaksi',
+      () async {
+        // Membuat transaksi dengan kategori ID 1.
+        await transactionRepository.insertTransaction(
+          createTransaction(
+            categoryId: 1,
+            note: 'Transaksi untuk pengujian foreign key',
+          ),
+        );
+
+        // Mengakses database SQLite.
+        final database = await dbHelper.database;
+
+        // Memastikan kategori yang masih digunakan tidak dapat dihapus.
+        expect(
+          () => database.delete('categories', where: 'id = ?', whereArgs: [1]),
+          throwsA(isA<sqflite.DatabaseException>()),
+        );
+
+        // Memastikan kategori masih tersedia.
+        final categories = await budgetRepository.getCategories();
+
+        expect(categories.any((category) => category.id == 1), isTrue);
+      },
+    );
   });
 
   group('TransactionRepository', () {
@@ -86,8 +157,7 @@ void main() {
 
       expect(id, greaterThan(0));
 
-      var transactions =
-          await transactionRepository.getAllTransactions();
+      var transactions = await transactionRepository.getAllTransactions();
 
       expect(transactions.length, 1);
       expect(transactions.first.note, 'Makan siang');
@@ -107,8 +177,7 @@ void main() {
       expect(transactions.first.amount, 35000);
       expect(transactions.first.note, 'Makan malam');
 
-      final deleted =
-          await transactionRepository.deleteTransaction(id);
+      final deleted = await transactionRepository.deleteTransaction(id);
 
       expect(deleted, 1);
 
@@ -119,10 +188,7 @@ void main() {
 
     test('Filter transaksi berdasarkan bulan dan pencarian', () async {
       await transactionRepository.insertTransaction(
-        createTransaction(
-          note: 'Makan di kantin',
-          date: '2026-12-01',
-        ),
+        createTransaction(note: 'Makan di kantin', date: '2026-12-01'),
       );
 
       await transactionRepository.insertTransaction(
@@ -137,41 +203,35 @@ void main() {
       );
 
       await transactionRepository.insertTransaction(
-        createTransaction(
-          note: 'Transportasi kampus',
-          date: '2026-11-20',
-        ),
+        createTransaction(note: 'Transportasi kampus', date: '2026-11-20'),
       );
 
-      final december =
-          await transactionRepository.getTransactionsByMonth('2026-12');
+      final december = await transactionRepository.getTransactionsByMonth(
+        '2026-12',
+      );
 
       expect(december.length, 2);
 
-      final keywordResults =
-          await transactionRepository.searchTransactions(
+      final keywordResults = await transactionRepository.searchTransactions(
         keyword: 'kantin',
       );
 
       expect(keywordResults.length, 1);
       expect(keywordResults.first.note, 'Makan di kantin');
 
-      final categoryResults =
-          await transactionRepository.searchTransactions(
+      final categoryResults = await transactionRepository.searchTransactions(
         categoryId: 1,
       );
 
       expect(categoryResults.length, 2);
 
-      final incomeResults =
-          await transactionRepository.searchTransactions(
+      final incomeResults = await transactionRepository.searchTransactions(
         type: 'income',
       );
 
       expect(incomeResults.length, 1);
 
-      final dateResults =
-          await transactionRepository.searchTransactions(
+      final dateResults = await transactionRepository.searchTransactions(
         startDate: '2026-12-01',
         endDate: '2026-12-01',
       );
@@ -182,36 +242,27 @@ void main() {
 
     test('Mengambil transaksi terbaru sesuai limit', () async {
       await transactionRepository.insertTransaction(
-        createTransaction(
-          note: 'Transaksi pertama',
-          date: '2026-12-01',
-        ),
+        createTransaction(note: 'Transaksi pertama', date: '2026-12-01'),
       );
 
       await transactionRepository.insertTransaction(
-        createTransaction(
-          note: 'Transaksi kedua',
-          date: '2026-12-02',
-        ),
+        createTransaction(note: 'Transaksi kedua', date: '2026-12-02'),
       );
 
       await transactionRepository.insertTransaction(
-        createTransaction(
-          note: 'Transaksi ketiga',
-          date: '2026-12-03',
-        ),
+        createTransaction(note: 'Transaksi ketiga', date: '2026-12-03'),
       );
 
-      final recent =
-          await transactionRepository.getRecentTransactions(limit: 2);
+      final recent = await transactionRepository.getRecentTransactions(
+        limit: 2,
+      );
 
       expect(recent.length, 2);
       expect(recent.first.note, 'Transaksi ketiga');
       expect(recent.last.note, 'Transaksi kedua');
     });
 
-    test('Menolak transaksi dengan kategori yang tidak tersedia',
-        () async {
+    test('Menolak transaksi dengan kategori yang tidak tersedia', () async {
       expect(
         () => transactionRepository.insertTransaction(
           createTransaction(categoryId: 999),
@@ -220,6 +271,47 @@ void main() {
       );
     });
 
+    test(
+      'Menolak transaksi dengan nominal amount atau amountBase tidak valid',
+      () async {
+        // Menguji amount bernilai nol.
+        expect(
+          () => transactionRepository.insertTransaction(
+            createTransaction(amount: 0, amountBase: 25000),
+          ),
+          throwsA(isA<sqflite.DatabaseException>()),
+        );
+
+        // Menguji amount bernilai negatif.
+        expect(
+          () => transactionRepository.insertTransaction(
+            createTransaction(amount: -10000, amountBase: 25000),
+          ),
+          throwsA(isA<sqflite.DatabaseException>()),
+        );
+
+        // Menguji amountBase bernilai nol.
+        expect(
+          () => transactionRepository.insertTransaction(
+            createTransaction(amount: 25000, amountBase: 0),
+          ),
+          throwsA(isA<sqflite.DatabaseException>()),
+        );
+
+        // Menguji amountBase bernilai negatif.
+        expect(
+          () => transactionRepository.insertTransaction(
+            createTransaction(amount: 25000, amountBase: -10000),
+          ),
+          throwsA(isA<sqflite.DatabaseException>()),
+        );
+
+        // Memastikan tidak ada transaksi tidak valid yang tersimpan.
+        final transactions = await transactionRepository.getAllTransactions();
+
+        expect(transactions, isEmpty);
+      },
+    );
     test('Replace seluruh transaksi berhasil', () async {
       await transactionRepository.insertTransaction(
         createTransaction(note: 'Data lama'),
@@ -241,8 +333,7 @@ void main() {
         ),
       ]);
 
-      final transactions =
-          await transactionRepository.getAllTransactions();
+      final transactions = await transactionRepository.getAllTransactions();
 
       expect(transactions.length, 2);
       expect(
@@ -271,8 +362,7 @@ void main() {
         throwsA(isA<sqflite.DatabaseException>()),
       );
 
-      final transactions =
-          await transactionRepository.getAllTransactions();
+      final transactions = await transactionRepository.getAllTransactions();
 
       expect(transactions.length, 1);
       expect(transactions.first.note, 'Data lama tetap aman');
@@ -289,8 +379,7 @@ void main() {
 
       await budgetRepository.upsertBudget(firstBudget);
 
-      var budgets =
-          await budgetRepository.getBudgetsByMonth('2026-12');
+      var budgets = await budgetRepository.getBudgetsByMonth('2026-12');
 
       expect(budgets.length, 1);
       expect(budgets.first.limitAmount, 1000000);
@@ -308,8 +397,7 @@ void main() {
       expect(budgets.length, 1);
       expect(budgets.first.limitAmount, 1500000);
 
-      final deleted =
-          await budgetRepository.deleteBudget(budgets.first.id!);
+      final deleted = await budgetRepository.deleteBudget(budgets.first.id!);
 
       expect(deleted, 1);
 
@@ -318,14 +406,40 @@ void main() {
       expect(budgets, isEmpty);
     });
 
+    test(
+      'Database menolak budget duplikat untuk kategori dan bulan yang sama',
+      () async {
+        final database = await dbHelper.database;
+
+        // Menyimpan budget pertama.
+        await database.insert('budgets', {
+          'category_id': 1,
+          'month': '2026-12',
+          'limit_amount': 1000000,
+        });
+
+        // Mencoba menyimpan budget kedua dengan kategori dan bulan sama.
+        expect(
+          () => database.insert('budgets', {
+            'category_id': 1,
+            'month': '2026-12',
+            'limit_amount': 1500000,
+          }),
+          throwsA(isA<sqflite.DatabaseException>()),
+        );
+
+        // Memastikan hanya satu budget yang tersimpan.
+        final budgets = await budgetRepository.getBudgetsByMonth('2026-12');
+
+        expect(budgets.length, 1);
+        expect(budgets.first.limitAmount, 1000000);
+      },
+    );
+
     test('Budget menolak kategori yang tidak tersedia', () async {
       expect(
         () => budgetRepository.upsertBudget(
-          const Budget(
-            categoryId: 999,
-            month: '2026-12',
-            limitAmount: 500000,
-          ),
+          const Budget(categoryId: 999, month: '2026-12', limitAmount: 500000),
         ),
         throwsA(isA<sqflite.DatabaseException>()),
       );

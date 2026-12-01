@@ -1,50 +1,73 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../database/app_prefs.dart';
+import '../models/budget.dart';
 import '../models/category.dart';
 import '../models/transaction_model.dart';
+import '../repositories/budget_repository.dart';
 import '../repositories/transaction_repository.dart';
 import '../utils/app_constants.dart';
+import '../utils/app_formatter.dart';
+import '../utils/finance_calculator.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onToggleTheme;
 
-  const HomeScreen({
-    super.key,
-    required this.onToggleTheme,
-  });
+  const HomeScreen({super.key, required this.onToggleTheme});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final TransactionRepository _repository = TransactionRepository();
+  final TransactionRepository _transactionRepository = TransactionRepository();
+  final BudgetRepository _budgetRepository = BudgetRepository();
 
-  late Future<List<TransactionModel>> _transactionsFuture;
-
-  final NumberFormat _currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
+  late Future<_DashboardData> _dashboardFuture;
 
   @override
   void initState() {
     super.initState();
-    _transactionsFuture = _repository.getAllTransactions();
+    _dashboardFuture = _loadDashboard();
+  }
+
+  Future<_DashboardData> _loadDashboard() async {
+    final now = DateTime.now();
+    final currentMonth = AppFormatter.toIsoMonth(now);
+
+    final results = await Future.wait([
+      _transactionRepository.getAllTransactions(),
+      _transactionRepository.getRecentTransactions(limit: 5),
+      _budgetRepository.getBudgetsByMonth(currentMonth),
+    ]);
+
+    final allTransactions = results[0] as List<TransactionModel>;
+    final recentTransactions = results[1] as List<TransactionModel>;
+    final budgets = results[2] as List<Budget>;
+
+    final monthlyTransactions = FinanceCalculator.filterByMonth(
+      transactions: allTransactions,
+      month: currentMonth,
+    );
+
+    return _DashboardData(
+      allTransactions: allTransactions,
+      monthlyTransactions: monthlyTransactions,
+      recentTransactions: recentTransactions,
+      budgets: budgets,
+      currentMonth: currentMonth,
+    );
   }
 
   Future<void> _refresh() async {
-    final future = _repository.getAllTransactions();
-    setState(() => _transactionsFuture = future);
+    final future = _loadDashboard();
+    setState(() => _dashboardFuture = future);
     await future;
   }
 
-  String _categoryName(int categoryId) {
-    final category = Category.defaultCategories.firstWhere(
-      (item) => item.id == categoryId,
+  Category _category(int categoryId) {
+    return Category.defaultCategories.firstWhere(
+      (category) => category.id == categoryId,
       orElse: () => Category(
         id: categoryId,
         name: 'Lainnya',
@@ -52,17 +75,10 @@ class _HomeScreenState extends State<HomeScreen> {
         type: AppConstants.expense,
       ),
     );
-
-    return category.name;
   }
 
-  IconData _categoryIcon(int categoryId) {
-    final category = Category.defaultCategories.firstWhere(
-      (item) => item.id == categoryId,
-      orElse: () => Category.defaultCategories[7],
-    );
-
-    switch (category.icon) {
+  IconData _categoryIcon(String icon) {
+    switch (icon) {
       case 'restaurant':
         return Icons.restaurant;
       case 'directions_bus':
@@ -89,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colors = theme.colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -105,8 +121,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<List<TransactionModel>>(
-        future: _transactionsFuture,
+      body: FutureBuilder<_DashboardData>(
+        future: _dashboardFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -114,40 +130,52 @@ class _HomeScreenState extends State<HomeScreen> {
 
           if (snapshot.hasError) {
             return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.error_outline, size: 48),
-                  const SizedBox(height: 12),
-                  const Text('Gagal memuat transaksi.'),
-                  TextButton(
-                    onPressed: _refresh,
-                    child: const Text('Coba Lagi'),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline, size: 48),
+                    const SizedBox(height: 12),
+                    const Text('Gagal memuat dashboard.'),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${snapshot.error}',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    TextButton(
+                      onPressed: _refresh,
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ],
+                ),
               ),
             );
           }
 
-          final transactions = snapshot.data ?? [];
+          final data = snapshot.data!;
 
-          int totalIncome = 0;
-          int totalExpense = 0;
+          final balance = FinanceCalculator.calculateBalance(
+            data.allTransactions,
+          );
 
-          for (final transaction in transactions) {
-            if (transaction.type == AppConstants.income) {
-              totalIncome += transaction.amountBase;
-            } else {
-              totalExpense += transaction.amountBase;
-            }
-          }
+          final income = FinanceCalculator.totalIncome(
+            data.monthlyTransactions,
+          );
 
-          final balance = totalIncome - totalExpense;
-          final recentTransactions = transactions.take(5).toList();
+          final expense = FinanceCalculator.totalExpense(
+            data.monthlyTransactions,
+          );
+
+          final expenseByCategory = FinanceCalculator.expenseByCategory(
+            data.monthlyTransactions,
+          );
 
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(20),
               children: [
                 Text(
@@ -163,9 +191,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Kartu saldo.
+                // Saldo keseluruhan.
                 Card(
-                  color: colorScheme.primary,
+                  color: colors.primary,
                   child: Padding(
                     padding: const EdgeInsets.all(22),
                     child: Column(
@@ -177,13 +205,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          _currencyFormat.format(balance),
+                          AppFormatter.formatRupiah(balance),
                           style: theme.textTheme.headlineMedium?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         const Text(
                           'Mata uang utama: IDR',
                           style: TextStyle(color: Colors.white70),
@@ -192,15 +220,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 20),
 
-                // Ringkasan pemasukan dan pengeluaran.
+                Text(
+                  'Ringkasan ${AppFormatter.formatMonth(data.currentMonth)}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+
                 Row(
                   children: [
                     Expanded(
                       child: _SummaryCard(
                         title: 'Pemasukan',
-                        amount: _currencyFormat.format(totalIncome),
+                        amount: AppFormatter.formatRupiah(income),
                         icon: Icons.arrow_downward,
                         color: Colors.green,
                       ),
@@ -209,14 +244,123 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: _SummaryCard(
                         title: 'Pengeluaran',
-                        amount: _currencyFormat.format(totalExpense),
+                        amount: AppFormatter.formatRupiah(expense),
                         icon: Icons.arrow_upward,
-                        color: Colors.red,
+                        color: colors.error,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 28),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Anggaran Bulan Ini',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      '${data.budgets.length} anggaran',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                if (data.budgets.isEmpty)
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(18),
+                      child: Text(
+                        'Belum ada anggaran untuk bulan ini.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                else
+                  ...data.budgets.map((budget) {
+                    final category = _category(budget.categoryId);
+                    final spent = expenseByCategory[budget.categoryId] ?? 0;
+                    final remaining = FinanceCalculator.remainingBudget(
+                      limitAmount: budget.limitAmount,
+                      totalExpense: spent,
+                    );
+                    final percentage = FinanceCalculator.budgetUsagePercentage(
+                      limitAmount: budget.limitAmount,
+                      totalExpense: spent,
+                    );
+
+                    final isOverBudget = spent > budget.limitAmount;
+
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(_categoryIcon(category.icon)),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    category.name,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${(percentage * 100).round()}%',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: isOverBudget
+                                        ? colors.error
+                                        : colors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            LinearProgressIndicator(
+                              value: percentage,
+                              minHeight: 7,
+                              borderRadius: BorderRadius.circular(8),
+                              color: isOverBudget
+                                  ? colors.error
+                                  : colors.primary,
+                              backgroundColor: colors.surfaceContainerHighest,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              '${AppFormatter.formatRupiah(spent)} / '
+                              '${AppFormatter.formatRupiah(budget.limitAmount)}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              isOverBudget
+                                  ? 'Melebihi anggaran sebesar '
+                                        '${AppFormatter.formatRupiah(-remaining)}'
+                                  : 'Sisa anggaran: '
+                                        '${AppFormatter.formatRupiah(remaining)}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: isOverBudget
+                                    ? colors.error
+                                    : colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+
+                const SizedBox(height: 20),
 
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -228,14 +372,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     Text(
-                      '${transactions.length} transaksi',
+                      '${data.allTransactions.length} transaksi',
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
 
-                if (recentTransactions.isEmpty)
+                if (data.recentTransactions.isEmpty)
                   const Card(
                     child: Padding(
                       padding: EdgeInsets.all(24),
@@ -254,30 +398,31 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   )
                 else
-                  ...recentTransactions.map((transaction) {
-                    final isIncome =
-                        transaction.type == AppConstants.income;
+                  ...data.recentTransactions.map((transaction) {
+                    final isIncome = transaction.type == AppConstants.income;
+                    final category = _category(transaction.categoryId);
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
                         leading: CircleAvatar(
-                          child: Icon(_categoryIcon(transaction.categoryId)),
+                          child: Icon(_categoryIcon(category.icon)),
                         ),
-                        title: Text(_categoryName(transaction.categoryId)),
+                        title: Text(category.name),
                         subtitle: Text(
                           transaction.note.isEmpty
-                              ? transaction.date
-                              : '${transaction.note} • ${transaction.date}',
+                              ? AppFormatter.formatDate(transaction.date)
+                              : '${transaction.note} • '
+                                    '${AppFormatter.formatDate(transaction.date)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         trailing: Text(
                           '${isIncome ? '+' : '-'}'
-                          '${_currencyFormat.format(transaction.amountBase)}',
+                          '${AppFormatter.formatRupiah(transaction.amountBase)}',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: isIncome ? Colors.green : Colors.red,
+                            color: isIncome ? Colors.green : colors.error,
                           ),
                         ),
                       ),
@@ -290,6 +435,22 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _DashboardData {
+  final List<TransactionModel> allTransactions;
+  final List<TransactionModel> monthlyTransactions;
+  final List<TransactionModel> recentTransactions;
+  final List<Budget> budgets;
+  final String currentMonth;
+
+  const _DashboardData({
+    required this.allTransactions,
+    required this.monthlyTransactions,
+    required this.recentTransactions,
+    required this.budgets,
+    required this.currentMonth,
+  });
 }
 
 class _SummaryCard extends StatelessWidget {
@@ -307,6 +468,8 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -319,9 +482,9 @@ class _SummaryCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               amount,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ],
         ),

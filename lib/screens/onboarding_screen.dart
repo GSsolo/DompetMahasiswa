@@ -3,12 +3,9 @@ import 'package:flutter/material.dart';
 import '../database/app_prefs.dart';
 
 class OnboardingScreen extends StatefulWidget {
-  final VoidCallback onCompleted;
+  final Future<void> Function() onCompleted;
 
-  const OnboardingScreen({
-    super.key,
-    required this.onCompleted,
-  });
+  const OnboardingScreen({super.key, required this.onCompleted});
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -24,22 +21,37 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _startApp() async {
+    if (_isLoading) return;
+
     final name = _nameController.text.trim();
 
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masukkan nama terlebih dahulu.')),
-      );
+      _showMessage('Masukkan nama terlebih dahulu.');
       return;
     }
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+    });
 
-    await AppPrefs.setUserName(name);
+    try {
+      await AppPrefs.setUserName(name);
+      await widget.onCompleted();
+    } catch (_) {
+      if (!mounted) return;
 
-    if (!mounted) return;
-    widget.onCompleted();
+      setState(() {
+        _isLoading = false;
+      });
+
+      _showMessage('Gagal menyimpan data. Silakan coba lagi.');
+    }
   }
 
   @override
@@ -63,9 +75,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 Text(
                   'Selamat datang di\nDompetMahasiswa!',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: Theme.of(context).textTheme.headlineMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -77,6 +88,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(height: 40),
                 TextField(
                   controller: _nameController,
+                  enabled: !_isLoading,
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
                     labelText: 'Nama kamu',
@@ -92,7 +104,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                   child: _isLoading
-                      ? const CircularProgressIndicator()
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Text('Mulai Sekarang'),
                 ),
               ],

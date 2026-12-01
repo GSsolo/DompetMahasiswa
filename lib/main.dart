@@ -26,12 +26,20 @@ class _DompetMahasiswaAppState extends State<DompetMahasiswaApp> {
   @override
   void initState() {
     super.initState();
-    _isOnboarded = AppPrefs.isOnboarded;
+
+    _isOnboarded = AppPrefs.isOnboarded && AppPrefs.userName.trim().isNotEmpty;
     _isDarkMode = AppPrefs.isDarkMode;
   }
 
   Future<void> _completeOnboarding() async {
+    final userName = AppPrefs.userName.trim();
+
+    if (userName.isEmpty) {
+      throw StateError('Nama pengguna belum tersimpan.');
+    }
+
     await AppPrefs.setOnboarded(true);
+
     if (!mounted) return;
 
     setState(() {
@@ -44,6 +52,7 @@ class _DompetMahasiswaAppState extends State<DompetMahasiswaApp> {
     await AppPrefs.setDarkMode(newValue);
 
     if (!mounted) return;
+
     setState(() {
       _isDarkMode = newValue;
     });

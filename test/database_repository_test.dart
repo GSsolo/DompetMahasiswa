@@ -1,3 +1,4 @@
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -112,9 +113,13 @@ void main() {
           'income',
         ]);
 
-        final expenses = await budgetRepository.getCategories(type: 'expense');
+        final expenses = await budgetRepository.getCategories(
+          type: 'expense',
+        );
 
-        final incomes = await budgetRepository.getCategories(type: 'income');
+        final incomes = await budgetRepository.getCategories(
+          type: 'income',
+        );
 
         expect(expenses.length, 8);
         expect(incomes.length, 4);
@@ -136,8 +141,12 @@ void main() {
         final database = await dbHelper.database;
 
         // Memastikan kategori yang masih digunakan tidak dapat dihapus.
-        expect(
-          () => database.delete('categories', where: 'id = ?', whereArgs: [1]),
+        await expectLater(
+          database.delete(
+            'categories',
+            where: 'id = ?',
+            whereArgs: [1],
+          ),
           throwsA(isA<sqflite.DatabaseException>()),
         );
 
@@ -203,7 +212,10 @@ void main() {
       );
 
       await transactionRepository.insertTransaction(
-        createTransaction(note: 'Transportasi kampus', date: '2026-11-20'),
+        createTransaction(
+          note: 'Transportasi kampus',
+          date: '2026-11-20',
+        ),
       );
 
       final december = await transactionRepository.getTransactionsByMonth(
@@ -242,15 +254,24 @@ void main() {
 
     test('Mengambil transaksi terbaru sesuai limit', () async {
       await transactionRepository.insertTransaction(
-        createTransaction(note: 'Transaksi pertama', date: '2026-12-01'),
+        createTransaction(
+          note: 'Transaksi pertama',
+          date: '2026-12-01',
+        ),
       );
 
       await transactionRepository.insertTransaction(
-        createTransaction(note: 'Transaksi kedua', date: '2026-12-02'),
+        createTransaction(
+          note: 'Transaksi kedua',
+          date: '2026-12-02',
+        ),
       );
 
       await transactionRepository.insertTransaction(
-        createTransaction(note: 'Transaksi ketiga', date: '2026-12-03'),
+        createTransaction(
+          note: 'Transaksi ketiga',
+          date: '2026-12-03',
+        ),
       );
 
       final recent = await transactionRepository.getRecentTransactions(
@@ -263,8 +284,8 @@ void main() {
     });
 
     test('Menolak transaksi dengan kategori yang tidak tersedia', () async {
-      expect(
-        () => transactionRepository.insertTransaction(
+      await expectLater(
+        transactionRepository.insertTransaction(
           createTransaction(categoryId: 999),
         ),
         throwsA(isA<sqflite.DatabaseException>()),
@@ -275,32 +296,32 @@ void main() {
       'Menolak transaksi dengan nominal amount atau amountBase tidak valid',
       () async {
         // Menguji amount bernilai nol.
-        expect(
-          () => transactionRepository.insertTransaction(
+        await expectLater(
+          transactionRepository.insertTransaction(
             createTransaction(amount: 0, amountBase: 25000),
           ),
           throwsA(isA<sqflite.DatabaseException>()),
         );
 
         // Menguji amount bernilai negatif.
-        expect(
-          () => transactionRepository.insertTransaction(
+        await expectLater(
+          transactionRepository.insertTransaction(
             createTransaction(amount: -10000, amountBase: 25000),
           ),
           throwsA(isA<sqflite.DatabaseException>()),
         );
 
         // Menguji amountBase bernilai nol.
-        expect(
-          () => transactionRepository.insertTransaction(
+        await expectLater(
+          transactionRepository.insertTransaction(
             createTransaction(amount: 25000, amountBase: 0),
           ),
           throwsA(isA<sqflite.DatabaseException>()),
         );
 
         // Menguji amountBase bernilai negatif.
-        expect(
-          () => transactionRepository.insertTransaction(
+        await expectLater(
+          transactionRepository.insertTransaction(
             createTransaction(amount: 25000, amountBase: -10000),
           ),
           throwsA(isA<sqflite.DatabaseException>()),
@@ -312,6 +333,7 @@ void main() {
         expect(transactions, isEmpty);
       },
     );
+
     test('Replace seluruh transaksi berhasil', () async {
       await transactionRepository.insertTransaction(
         createTransaction(note: 'Data lama'),
@@ -419,8 +441,8 @@ void main() {
         });
 
         // Mencoba menyimpan budget kedua dengan kategori dan bulan sama.
-        expect(
-          () => database.insert('budgets', {
+        await expectLater(
+          database.insert('budgets', {
             'category_id': 1,
             'month': '2026-12',
             'limit_amount': 1500000,
@@ -437,9 +459,13 @@ void main() {
     );
 
     test('Budget menolak kategori yang tidak tersedia', () async {
-      expect(
-        () => budgetRepository.upsertBudget(
-          const Budget(categoryId: 999, month: '2026-12', limitAmount: 500000),
+      await expectLater(
+        budgetRepository.upsertBudget(
+          const Budget(
+            categoryId: 999,
+            month: '2026-12',
+            limitAmount: 500000,
+          ),
         ),
         throwsA(isA<sqflite.DatabaseException>()),
       );

@@ -1294,16 +1294,16 @@ Screenshot dimasukkan ke README setelah tampilan final tersedia agar dokumentasi
 
 Pengembangan DompetMahasiswa mengacu pada dokumen berikut:
 
-1. **DompetMahasiswa — Dokumen Rancangan Proyek v1.0**  
+1. **DompetMahasiswa — Dokumen Rancangan Proyek v1.0**
    Dokumen awal yang menjelaskan latar belakang, tujuan, fitur, arsitektur, teknologi, dan rancangan pengembangan aplikasi.
 
-2. **DompetMahasiswa — Rencana Pembagian Kerja Tim v1.0**  
+2. **DompetMahasiswa — Rencana Pembagian Kerja Tim v1.0**
    Dokumen pembagian tugas, tanggung jawab anggota, tahapan pengembangan, pengujian, dan kolaborasi GitHub.
 
-3. **Keputusan Final Teknis Data dan Integrasi v1.1**  
+3. **Keputusan Final Teknis Data dan Integrasi v1.1**
    Dokumen keputusan teknis final yang disahkan pada 1 Desember 2026 dan menjadi sumber kebenaran tunggal untuk kontrak model, database, API, Firestore, serta aturan integrasi.
 
-4. **Dokumentasi Progres, Keputusan, dan Panduan Lanjutan DompetMahasiswa v1.0**  
+4. **Dokumentasi Progres, Keputusan, dan Panduan Lanjutan DompetMahasiswa v1.0**
    Dokumen yang mencatat progres pengembangan, riwayat pekerjaan, keputusan teknis, status proyek, serta panduan kelanjutan pekerjaan setiap anggota.
 
 ### 15.1 Prinsip Konsistensi Dokumentasi

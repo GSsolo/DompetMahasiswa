@@ -13,6 +13,7 @@ import '../utils/finance_calculator.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 
 import 'settings_screen.dart';
+import 'history_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final ValueListenable<bool> isDarkMode;
@@ -171,6 +172,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       isDarkMode: widget.isDarkMode,
                       onThemeChanged: widget.onThemeChanged,
                     ),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('Riwayat Transaksi'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const HistoryScreen(),
                   ),
                 );
               },

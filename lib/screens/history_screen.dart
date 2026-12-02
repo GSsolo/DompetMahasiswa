@@ -9,6 +9,7 @@ import '../models/transaction_model.dart';
 import '../repositories/budget_repository.dart';
 import '../repositories/transaction_repository.dart';
 import '../utils/app_constants.dart';
+import 'add_transaction_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
   final DBHelper? dbHelper;
@@ -381,6 +382,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  Future<void> _editTransaction(TransactionModel transaction) async {
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddTransactionScreen(transaction: transaction),
+      ),
+    );
+
+    if (!mounted || result != true) return;
+
+    await _refresh();
+  }
+
   Widget _buildTransactionTile(
     TransactionModel transaction,
     ColorScheme colorScheme,
@@ -390,6 +404,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
+        onTap: () => _editTransaction(transaction),
         leading: CircleAvatar(
           backgroundColor: colorScheme.primaryContainer,
           child: Icon(

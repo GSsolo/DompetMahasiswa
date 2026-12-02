@@ -15,13 +15,13 @@ class RateScreen extends StatefulWidget {
   final String? errorMessage;
 
   /// Callback untuk meminta kurs terbaru.
-  final VoidCallback? onConvert;
+  final ValueChanged<String>? onConvert;
 
   /// Callback untuk mencoba mengambil kurs kembali.
-  final VoidCallback? onRetry;
+  final ValueChanged<String>? onRetry;
 
   /// Callback untuk menggunakan kurs dari cache.
-  final VoidCallback? onUseCache;
+  final ValueChanged<String>? onUseCache;
 
   const RateScreen({
     super.key,
@@ -247,7 +247,7 @@ class _RateScreenState extends State<RateScreen> {
               child: FilledButton.icon(
                 onPressed: widget.isLoading || _amount == null
                     ? null
-                    : widget.onConvert,
+                    : () => widget.onConvert?.call(_selectedCurrency),
                 icon: const Icon(Icons.currency_exchange),
                 label: const Text('Konversi Sekarang'),
               ),
@@ -353,7 +353,9 @@ class _RateScreenState extends State<RateScreen> {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: widget.isLoading ? null : widget.onRetry,
+                  onPressed: widget.isLoading
+                      ? null
+                      : () => widget.onRetry?.call(_selectedCurrency),
                   icon: const Icon(Icons.refresh),
                   label: const Text('Coba Lagi'),
                 ),
@@ -363,7 +365,9 @@ class _RateScreenState extends State<RateScreen> {
               SizedBox(
                 width: double.infinity,
                 child: TextButton.icon(
-                  onPressed: widget.onUseCache,
+                  onPressed: widget.isLoading
+                      ? null
+                      : () => widget.onUseCache?.call(_selectedCurrency),
                   icon: const Icon(Icons.history),
                   label: const Text('Gunakan Kurs Tersimpan'),
                 ),

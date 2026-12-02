@@ -1,4 +1,3 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -113,13 +112,9 @@ void main() {
           'income',
         ]);
 
-        final expenses = await budgetRepository.getCategories(
-          type: 'expense',
-        );
+        final expenses = await budgetRepository.getCategories(type: 'expense');
 
-        final incomes = await budgetRepository.getCategories(
-          type: 'income',
-        );
+        final incomes = await budgetRepository.getCategories(type: 'income');
 
         expect(expenses.length, 8);
         expect(incomes.length, 4);
@@ -142,11 +137,7 @@ void main() {
 
         // Memastikan kategori yang masih digunakan tidak dapat dihapus.
         await expectLater(
-          database.delete(
-            'categories',
-            where: 'id = ?',
-            whereArgs: [1],
-          ),
+          database.delete('categories', where: 'id = ?', whereArgs: [1]),
           throwsA(isA<sqflite.DatabaseException>()),
         );
 
@@ -212,10 +203,7 @@ void main() {
       );
 
       await transactionRepository.insertTransaction(
-        createTransaction(
-          note: 'Transportasi kampus',
-          date: '2026-11-20',
-        ),
+        createTransaction(note: 'Transportasi kampus', date: '2026-11-20'),
       );
 
       final december = await transactionRepository.getTransactionsByMonth(
@@ -252,26 +240,102 @@ void main() {
       expect(dateResults.first.note, 'Makan di kantin');
     });
 
-    test('Mengambil transaksi terbaru sesuai limit', () async {
+    test('Pencarian dan kombinasi filter transaksi secara lengkap', () async {
+      // Data pengeluaran kategori Makan.
       await transactionRepository.insertTransaction(
         createTransaction(
-          note: 'Transaksi pertama',
+          type: 'expense',
+          categoryId: 1,
+          note: 'Makan siang di kantin',
           date: '2026-12-01',
         ),
       );
 
+      // Data pengeluaran kategori Transportasi.
       await transactionRepository.insertTransaction(
         createTransaction(
-          note: 'Transaksi kedua',
+          type: 'expense',
+          categoryId: 2,
+          note: 'Ojek ke kampus',
           date: '2026-12-02',
         ),
       );
 
+      // Data pemasukan kategori Uang Saku.
       await transactionRepository.insertTransaction(
         createTransaction(
-          note: 'Transaksi ketiga',
+          type: 'income',
+          amount: 500000,
+          amountBase: 500000,
+          categoryId: 9,
+          note: 'Uang saku bulanan',
           date: '2026-12-03',
         ),
+      );
+
+      // 1. Pencarian berdasarkan nama kategori.
+      final categoryKeywordResults = await transactionRepository
+          .searchTransactions(keyword: 'Makan');
+
+      expect(categoryKeywordResults.length, 1);
+      expect(categoryKeywordResults.first.categoryId, 1);
+
+      // 2. Filter berdasarkan tipe pengeluaran.
+      final expenseResults = await transactionRepository.searchTransactions(
+        type: 'expense',
+      );
+
+      expect(expenseResults.length, 2);
+      expect(expenseResults.every((item) => item.type == 'expense'), isTrue);
+
+      // 3. Kombinasi kata kunci dan kategori.
+      final combinedResults = await transactionRepository.searchTransactions(
+        keyword: 'Ojek',
+        categoryId: 2,
+      );
+
+      expect(combinedResults.length, 1);
+      expect(combinedResults.first.note, 'Ojek ke kampus');
+
+      // 4. Kombinasi kata kunci, tipe, dan rentang tanggal.
+      final combinedFilterResults = await transactionRepository
+          .searchTransactions(
+            keyword: 'Uang saku',
+            type: 'income',
+            startDate: '2026-12-03',
+            endDate: '2026-12-03',
+          );
+
+      expect(combinedFilterResults.length, 1);
+      expect(combinedFilterResults.first.note, 'Uang saku bulanan');
+
+      // 5. Filter rentang tanggal.
+      final dateRangeResults = await transactionRepository.searchTransactions(
+        startDate: '2026-12-01',
+        endDate: '2026-12-02',
+      );
+
+      expect(dateRangeResults.length, 2);
+
+      // 6. Kata kunci yang tidak ditemukan.
+      final emptyResults = await transactionRepository.searchTransactions(
+        keyword: 'Transaksi yang tidak tersedia',
+      );
+
+      expect(emptyResults, isEmpty);
+    });
+
+    test('Mengambil transaksi terbaru sesuai limit', () async {
+      await transactionRepository.insertTransaction(
+        createTransaction(note: 'Transaksi pertama', date: '2026-12-01'),
+      );
+
+      await transactionRepository.insertTransaction(
+        createTransaction(note: 'Transaksi kedua', date: '2026-12-02'),
+      );
+
+      await transactionRepository.insertTransaction(
+        createTransaction(note: 'Transaksi ketiga', date: '2026-12-03'),
       );
 
       final recent = await transactionRepository.getRecentTransactions(
@@ -461,11 +525,7 @@ void main() {
     test('Budget menolak kategori yang tidak tersedia', () async {
       await expectLater(
         budgetRepository.upsertBudget(
-          const Budget(
-            categoryId: 999,
-            month: '2026-12',
-            limitAmount: 500000,
-          ),
+          const Budget(categoryId: 999, month: '2026-12', limitAmount: 500000),
         ),
         throwsA(isA<sqflite.DatabaseException>()),
       );

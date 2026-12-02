@@ -1,7 +1,7 @@
 # DompetMahasiswa — Project Context and Technical Reference
 
-**Dokumen pendamping repository**  
-**Basis keputusan teknis:** Keputusan Final Teknis Data dan Integrasi v1.1 — FINAL & DISAHKAN TIM, 1 Desember 2026.  
+**Dokumen pendamping repository**
+**Basis keputusan teknis:** Keputusan Final Teknis Data dan Integrasi v1.1 — FINAL & DISAHKAN TIM, 1 Desember 2026.
 **Tujuan:** menyediakan konteks proyek yang ringkas dan konsisten bagi anggota tim, reviewer manusia, dan AI code reviewer.
 
 > **Aturan otoritas:** dokumen ini merangkum keputusan yang telah disahkan. Jika ada perbedaan, ikuti `Keputusan Final Teknis Data dan Integrasi v1.1` sebagai sumber kebenaran teknis. Dokumen rancangan v1.0 adalah dokumen ruang lingkup awal dan harus dibaca dengan koreksi/keputusan final v1.1.

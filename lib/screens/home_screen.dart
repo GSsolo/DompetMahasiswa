@@ -10,10 +10,19 @@ import '../utils/app_constants.dart';
 import '../utils/app_formatter.dart';
 import '../utils/finance_calculator.dart';
 
-class HomeScreen extends StatefulWidget {
-  final VoidCallback onToggleTheme;
+import 'package:flutter/foundation.dart' show ValueListenable;
 
-  const HomeScreen({super.key, required this.onToggleTheme});
+import 'settings_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  final ValueListenable<bool> isDarkMode;
+  final ValueChanged<bool> onThemeChanged;
+
+  const HomeScreen({
+    super.key,
+    required this.isDarkMode,
+    required this.onThemeChanged,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -109,17 +118,65 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: const Icon(Icons.menu),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
         title: const Text(
           'DompetMahasiswa',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
-            onPressed: widget.onToggleTheme,
-            icon: const Icon(Icons.brightness_6_outlined),
-            tooltip: 'Ganti tema',
+            icon: Icon(
+              widget.isDarkMode.value ? Icons.light_mode : Icons.dark_mode,
+            ),
+            tooltip: 'Ubah tema',
+            onPressed: () {
+              widget.onThemeChanged(!widget.isDarkMode.value);
+            },
           ),
         ],
+      ),
+      drawer: Drawer(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            UserAccountsDrawerHeader(
+              accountName: Text(AppPrefs.userName),
+              accountEmail: const Text('DompetMahasiswa'),
+              currentAccountPicture: const CircleAvatar(
+                child: Icon(Icons.person, size: 32),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.home_outlined),
+              title: const Text('Dashboard'),
+              onTap: () {
+                Navigator.pop(context);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Pengaturan'),
+              onTap: () {
+                Navigator.pop(context);
+
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => SettingsScreen(
+                      isDarkMode: widget.isDarkMode,
+                      onThemeChanged: widget.onThemeChanged,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
       body: FutureBuilder<_DashboardData>(
         future: _dashboardFuture,

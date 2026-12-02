@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'database/app_prefs.dart';
 import 'screens/home_screen.dart';
@@ -7,6 +8,8 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await initializeDateFormatting('id_ID', null);
   await AppPrefs.init();
 
   runApp(const DompetMahasiswaApp());
@@ -26,7 +29,8 @@ class _DompetMahasiswaAppState extends State<DompetMahasiswaApp> {
   @override
   void initState() {
     super.initState();
-    _isOnboarded = AppPrefs.isOnboarded;
+
+    _isOnboarded = AppPrefs.isOnboarded && AppPrefs.userName.trim().isNotEmpty;
     _isDarkMode = ValueNotifier<bool>(AppPrefs.isDarkMode);
   }
 
@@ -37,6 +41,12 @@ class _DompetMahasiswaAppState extends State<DompetMahasiswaApp> {
   }
 
   Future<void> _completeOnboarding() async {
+    final userName = AppPrefs.userName.trim();
+
+    if (userName.isEmpty) {
+      throw StateError('Nama pengguna belum tersimpan.');
+    }
+
     await AppPrefs.setOnboarded(true);
 
     if (!mounted) return;

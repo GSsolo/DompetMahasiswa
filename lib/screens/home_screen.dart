@@ -9,6 +9,7 @@ import '../repositories/transaction_repository.dart';
 import '../utils/app_constants.dart';
 import '../utils/app_formatter.dart';
 import '../utils/finance_calculator.dart';
+import 'budget_screen.dart';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 
@@ -215,6 +216,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   MaterialPageRoute(
                     builder: (context) => const HistoryScreen(),
                   ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.savings_outlined),
+              title: const Text('Anggaran'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const BudgetScreen()),
                 );
               },
             ),

@@ -42,6 +42,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     try {
       await AppPrefs.setUserName(name);
+      await AppPrefs.setBaseCurrency('IDR');
       await widget.onCompleted();
     } catch (_) {
       if (!mounted) return;
@@ -85,6 +86,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
+
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.currency_exchange),
+                    title: const Text('Mata Uang Utama'),
+                    subtitle: const Text('IDR — Rupiah Indonesia'),
+                    trailing: const Icon(Icons.lock_outline),
+                  ),
+                ),
+                const SizedBox(height: 20),
                 const SizedBox(height: 40),
                 TextField(
                   controller: _nameController,

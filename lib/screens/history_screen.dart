@@ -127,7 +127,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> _pickDateRange() async {
-    _searchDebounce?.cancel();
     final pickedRange = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2000),
@@ -140,6 +139,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
 
     if (!mounted || pickedRange == null) return;
+
+    _searchDebounce?.cancel();
 
     setState(() {
       _selectedDateRange = DateTimeRange(

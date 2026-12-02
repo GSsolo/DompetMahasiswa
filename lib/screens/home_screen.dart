@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 
 import 'settings_screen.dart';
 import 'history_screen.dart';
+import 'add_transaction_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final ValueListenable<bool> isDarkMode;
@@ -70,9 +71,32 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _refresh() async {
+    //debugPrint('Dashboard: memuat ulang data...');
+
     final future = _loadDashboard();
-    setState(() => _dashboardFuture = future);
+
+    setState(() {
+      _dashboardFuture = future;
+    });
+
     await future;
+
+    //debugPrint('Dashboard: data berhasil dimuat ulang.');
+  }
+
+  Future<void> _addTransaction() async {
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const AddTransactionScreen()),
+    );
+
+    //debugPrint('Hasil kembali dari AddTransactionScreen: $result');
+
+    if (!mounted || result != true) return;
+
+    //debugPrint('Memulai refresh Dashboard...');
+    await _refresh();
+    //debugPrint('Refresh Dashboard selesai.');
   }
 
   Category _category(int categoryId) {
@@ -118,6 +142,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final colors = theme.colorScheme;
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addTransaction,
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah Transaksi'),
+      ),
       appBar: AppBar(
         leading: Builder(
           builder: (context) => IconButton(
